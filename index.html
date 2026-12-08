@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Tabata Timer</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- Баннер обновления -->
+  <div id="update-banner" class="update-banner hidden" role="alert">
+    <span>Доступно обновление</span>
+    <button id="update-btn" type="button">Обновить</button>
+    <button id="update-dismiss" type="button" aria-label="Скрыть">✕</button>
+  </div>
+
+  <!-- Индикатор офлайн -->
+  <div id="offline-badge" class="offline-badge hidden">офлайн</div>
+
+  <!-- ===== Экран таймера ===== -->
+  <main id="screen-timer" class="screen active">
+    <header class="topbar">
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="Настройки">⚙</button>
+      <div class="preset-name" id="current-preset-name">Табата 8×20/10</div>
+      <button id="btn-presets" class="icon-btn" type="button" aria-label="Пресеты">☰</button>
+    </header>
+
+    <section class="timer-display">
+      <div class="phase-label" id="phase-label">Готовность</div>
+      <div class="phase-time" id="phase-time">00:10</div>
+
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <div class="timer-meta">
+        <div class="meta-item">
+          <span class="meta-label">Раунд</span>
+          <span class="meta-value" id="meta-round">0/8</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Сет</span>
+          <span class="meta-value" id="meta-set">1/1</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Всего</span>
+          <span class="meta-value" id="meta-total">00:00</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <button id="btn-start" class="ctrl-btn ctrl-primary" type="button">Старт</button>
+      <button id="btn-pause" class="ctrl-btn hidden" type="button">Пауза</button>
+      <button id="btn-skip" class="ctrl-btn hidden" type="button">Пропустить</button>
+      <button id="btn-stop" class="ctrl-btn ctrl-danger hidden" type="button">Стоп</button>
+    </section>
+  </main>
+
+  <!-- ===== Экран настроек ===== -->
+  <main id="screen-settings" class="screen">
+    <header class="topbar">
+      <button id="btn-back-from-settings" class="icon-btn" type="button" aria-label="Назад">←</button>
+      <div class="preset-name">Настройки</div>
+      <div style="width:44px"></div>
+    </header>
+
+    <form id="settings-form" class="settings-form">
+      <label class="field">
+        <span>Подготовка, с</span>
+        <input type="number" name="prepare" min="0" max="300" step="1" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>Работа, с</span>
+        <input type="number" name="work" min="1" max="3600" step="1" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>Отдых, с</span>
+        <input type="number" name="rest" min="0" max="3600" step="1" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>Раундов</span>
+        <input type="number" name="rounds" min="1" max="99" step="1" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>Сетов</span>
+        <input type="number" name="sets" min="1" max="99" step="1" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>Отдых между сетами, с</span>
+        <input type="number" name="setRest" min="0" max="3600" step="1" inputmode="numeric" />
+      </label>
+
+      <label class="field field-checkbox">
+        <input type="checkbox" name="sound" />
+        <span>Звуковые сигналы</span>
+      </label>
+      <label class="field field-checkbox">
+        <input type="checkbox" name="vibration" />
+        <span>Вибрация</span>
+      </label>
+      <label class="field field-checkbox">
+        <input type="checkbox" name="autoUpdate" />
+        <span>Автообновление кода</span>
+      </label>
+
+      <div class="form-actions">
+        <button id="btn-save-settings" class="ctrl-btn ctrl-primary" type="submit">Сохранить</button>
+        <button id="btn-save-as-preset" class="ctrl-btn" type="button">Сохранить как пресет</button>
+      </div>
+    </form>
+  </main>
+
+  <!-- ===== Экран пресетов ===== -->
+  <main id="screen-presets" class="screen">
+    <header class="topbar">
+      <button id="btn-back-from-presets" class="icon-btn" type="button" aria-label="Назад">←</button>
+      <div class="preset-name">Пресеты</div>
+      <div style="width:44px"></div>
+    </header>
+    <ul id="presets-list" class="presets-list"></ul>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
