@@ -15,8 +15,6 @@ export function registerSW({ onUpdateAvailable } = {}) {
           }
         });
       });
-
-      // Никаких автоматических update()/таймеров — только вручную.
       return registration;
     })
     .catch((err) => {
@@ -25,8 +23,7 @@ export function registerSW({ onUpdateAvailable } = {}) {
     });
 }
 
-// Ручная проверка обновлений: возвращает
-// { available: boolean, registration } или бросает ошибку сети.
+// Ручная проверка обновлений. Бросает Error('offline'), если нет сети.
 export async function checkForUpdate(registration) {
   if (!registration) return { available: false, registration: null };
   if (!navigator.onLine) throw new Error('offline');
