@@ -477,3 +477,18 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============ Version & update status ============ */
+.version-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-status {
+  font-size: 14px;
+  text-align: center;
+  padding: 8px 4px;
+  color: var(--text-dim);
+}
