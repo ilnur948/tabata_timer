@@ -1,5 +1,5 @@
 // sw.js
-const CACHE_VERSION = 'v2.1';
+const CACHE_VERSION = 'v2.2';
 const CACHE_NAME = `tabata-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
