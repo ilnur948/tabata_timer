@@ -1,5 +1,5 @@
 // Версия кэша — меняй при каждом релизе (или автоматизируй через хэш).
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2.1';
 const CACHE_NAME = `tabata-${CACHE_VERSION}`;
 
 // Ресурсы, которые кэшируем сразу при установке.
