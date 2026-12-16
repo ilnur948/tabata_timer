@@ -1,13 +1,12 @@
-import { APP_VERSION } from './version.js';
 import {
-  loadSettings, saveSettings, loadPresets, addPreset, updatePreset,
+  loadSettings, saveSettings, loadPresets, addPreset,
   deletePreset, getPreset, setActivePresetId, getActivePresetId,
-  DEFAULT_SETTINGS, normalizeSettings,
+  normalizeSettings,
 } from './storage.js';
 import { TabataTimer, formatMs, PHASE } from './timer.js';
-import { registerSW, applyUpdate } from './sw-register.js';
+import { registerSW, applyUpdate, checkForUpdate } from './sw-register.js';
+import { APP_VERSION } from './version.js';
 
-// ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
 
 const screens = {
@@ -36,11 +35,11 @@ const els = {
   offlineBadge: $('offline-badge'),
 };
 
-// ---------- State ----------
 let settings = loadSettings();
 let activePresetId = getActivePresetId();
 let timer = null;
 let wakeLock = null;
+let swRegistration = null;
 
 // ---------- Audio ----------
 let audioCtx = null;
@@ -55,38 +54,60 @@ function ensureAudio() {
   return audioCtx;
 }
 
-function beep(freq = 880, durationMs = 120, volume = 0.25) {
+function tone({ freq, durationMs, volume = 0.4, type = 'sine', when = 0 }) {
   const ctx = ensureAudio();
   if (!ctx) return;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = 'sine';
+  osc.type = type;
   osc.frequency.value = freq;
-  const now = ctx.currentTime;
+  const start = ctx.currentTime + when;
   const dur = durationMs / 1000;
-  gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(volume, now + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
   osc.connect(gain).connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + dur + 0.02);
+  osc.start(start);
+  osc.stop(start + dur + 0.02);
 }
 
 function signalPhase(phase) {
   if (!settings.sound) return;
   switch (phase) {
-    case PHASE.PREPARE: beep(660, 150); break;
-    case PHASE.WORK:    beep(990, 220); break;
-    case PHASE.REST:    beep(550, 180); break;
-    case PHASE.SET_REST:beep(440, 260); break;
-    case PHASE.FINISH:  beep(1320, 300); setTimeout(() => beep(1320, 300), 350); break;
+    case PHASE.PREPARE:
+      tone({ freq: 660, durationMs: 100, volume: 0.35, type: 'triangle', when: 0 });
+      tone({ freq: 660, durationMs: 100, volume: 0.35, type: 'triangle', when: 0.14 });
+      break;
+    case PHASE.WORK:
+      tone({ freq: 880,  durationMs: 160, volume: 0.5, type: 'square',   when: 0 });
+      tone({ freq: 1320, durationMs: 220, volume: 0.5, type: 'square',   when: 0.16 });
+      break;
+    case PHASE.REST:
+      tone({ freq: 660, durationMs: 180, volume: 0.35, type: 'sine',     when: 0 });
+      tone({ freq: 440, durationMs: 260, volume: 0.35, type: 'sine',     when: 0.18 });
+      break;
+    case PHASE.SET_REST:
+      tone({ freq: 520, durationMs: 140, volume: 0.4, type: 'triangle', when: 0 });
+      tone({ freq: 520, durationMs: 140, volume: 0.4, type: 'triangle', when: 0.18 });
+      tone({ freq: 520, durationMs: 200, volume: 0.4, type: 'triangle', when: 0.36 });
+      break;
+    case PHASE.FINISH:
+      tone({ freq: 880,  durationMs: 180, volume: 0.5, type: 'square',  when: 0 });
+      tone({ freq: 1100, durationMs: 180, volume: 0.5, type: 'square',  when: 0.18 });
+      tone({ freq: 1320, durationMs: 300, volume: 0.5, type: 'square',  when: 0.36 });
+      break;
     default: break;
   }
 }
 
 function signalCountdown(sec) {
   if (!settings.sound) return;
-  beep(sec === 1 ? 1200 : 800, 90, 0.18);
+  tone({
+    freq: sec === 1 ? 1320 : 990,
+    durationMs: 90,
+    volume: 0.35,
+    type: 'square',
+  });
 }
 
 function vibrate(pattern) {
@@ -128,7 +149,6 @@ function renderSnapshot(s) {
   if (!s) return;
   const { phase, remainingMs, round, rounds, set, sets, phaseLabel } = s;
 
-  // Подпись фазы
   if (phase === PHASE.IDLE) {
     els.phaseLabel.textContent = 'Готовность';
     els.phaseTime.textContent = formatMs(settings.prepare * 1000 || settings.work * 1000);
@@ -147,7 +167,6 @@ function renderSnapshot(s) {
 }
 
 function renderControls() {
-  const s = timer ? timer._snapshot() : null;
   const idle = !timer || timer.isIdle || timer.isFinished;
   const running = timer && timer.isRunning;
   const paused = timer && timer.isPaused;
@@ -173,15 +192,8 @@ function createTimer() {
       renderControls();
     },
     onCountdown: (sec) => { signalCountdown(sec); vibrate(20); },
-    onFinish: () => {
-      releaseWakeLock();
-      renderControls();
-    },
-    onStart: () => {
-      ensureAudio();
-      requestWakeLock();
-      renderControls();
-    },
+    onFinish: () => { releaseWakeLock(); renderControls(); },
+    onStart: () => { ensureAudio(); requestWakeLock(); renderControls(); },
     onPause: () => { renderControls(); },
     onResume: () => { renderControls(); },
     onStop: () => { releaseWakeLock(); renderControls(); },
@@ -198,7 +210,6 @@ function fillSettingsForm() {
   }
   f.elements.sound.checked = !!settings.sound;
   f.elements.vibration.checked = !!settings.vibration;
-  f.elements.autoUpdate.checked = !!settings.autoUpdate;
 }
 
 function readSettingsForm() {
@@ -213,7 +224,6 @@ function readSettingsForm() {
     setRest: num(f.elements.setRest),
     sound: f.elements.sound.checked,
     vibration: f.elements.vibration.checked,
-    autoUpdate: f.elements.autoUpdate.checked,
   });
 }
 
@@ -294,17 +304,47 @@ function updateOnlineStatus() {
 window.addEventListener('online', updateOnlineStatus);
 window.addEventListener('offline', updateOnlineStatus);
 
-// ---------- Service worker update banner ----------
-let swRegistration = null;
+// ---------- Service worker ----------
 let bannerDismissed = false;
 
 function showUpdateBanner() {
-  if (settings.autoUpdate) {
-    applyUpdate(swRegistration);
-    return;
-  }
   if (bannerDismissed) return;
   els.updateBanner.classList.remove('hidden');
+}
+
+function showUpdateStatus(text, isError = false) {
+  const el = $('update-status');
+  el.textContent = text;
+  el.classList.remove('hidden');
+  el.style.color = isError ? 'var(--red)' : 'var(--text-dim)';
+}
+
+function hideUpdateStatus() {
+  $('update-status').classList.add('hidden');
+}
+
+async function onCheckUpdateClick() {
+  hideUpdateStatus();
+  if (!navigator.onLine) {
+    showUpdateStatus('Нет интернета. Проверка невозможна.', true);
+    return;
+  }
+  if (!swRegistration) {
+    showUpdateStatus('Service Worker не зарегистрирован.', true);
+    return;
+  }
+  showUpdateStatus('Проверяем…');
+  try {
+    const { available } = await checkForUpdate(swRegistration);
+    if (available) {
+      showUpdateStatus('Доступно обновление. Применяем…');
+      applyUpdate(swRegistration);
+    } else {
+      showUpdateStatus('Установлена последняя версия.');
+    }
+  } catch (err) {
+    showUpdateStatus('Ошибка проверки (нет сети или сервер недоступен).', true);
+  }
 }
 
 function initSW() {
@@ -313,6 +353,8 @@ function initSW() {
       swRegistration = registration;
       showUpdateBanner();
     },
+  }).then((reg) => {
+    swRegistration = reg;
   });
 
   els.updateBtn.addEventListener('click', () => {
@@ -323,6 +365,9 @@ function initSW() {
     bannerDismissed = true;
     els.updateBanner.classList.add('hidden');
   });
+
+  $('btn-check-update').addEventListener('click', onCheckUpdateClick);
+  $('app-version').textContent = APP_VERSION;
 }
 
 // ---------- Wiring ----------
@@ -333,7 +378,6 @@ function init() {
   renderPresets();
   updateOnlineStatus();
 
-  // Старт
   els.btnStart.addEventListener('click', () => {
     ensureAudio();
     createTimer();
@@ -345,16 +389,13 @@ function init() {
     if (timer.isPaused) timer.start();
     else timer.pause();
   });
-  els.btnSkip.addEventListener('click', () => {
-    timer?.skip();
-  });
-  els.btnStop.addEventListener('click', () => {
-    timer?.stop();
-  });
+  els.btnSkip.addEventListener('click', () => { timer?.skip(); });
+  els.btnStop.addEventListener('click', () => { timer?.stop(); });
 
-  // Навигация
   $('btn-settings').addEventListener('click', () => {
     fillSettingsForm();
+    $('app-version').textContent = APP_VERSION;
+    hideUpdateStatus();
     showScreen('settings');
   });
   $('btn-back-from-settings').addEventListener('click', () => {
@@ -368,7 +409,6 @@ function init() {
     showScreen('timer');
   });
 
-  // Сохранение настроек
   els.settingsForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const next = readSettingsForm();
@@ -378,7 +418,6 @@ function init() {
     showScreen('timer');
   });
 
-  // Сохранить как пресет
   $('btn-save-as-preset').addEventListener('click', () => {
     const name = prompt('Название пресета:', 'Мой пресет');
     if (!name) return;
@@ -391,7 +430,6 @@ function init() {
     showScreen('timer');
   });
 
-  // При возврате из фона — обновляем online-статус и Wake Lock
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       updateOnlineStatus();
@@ -402,7 +440,6 @@ function init() {
   initSW();
 }
 
-// Сброс «стрелочных» значений при загрузке (на случай автозаполнения)
 window.addEventListener('load', () => {
   document.querySelectorAll('input[type="number"]').forEach((el) => {
     el.addEventListener('blur', () => {
