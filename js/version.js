@@ -1,2 +1,2 @@
 // Единый источник версии приложения.
-export const APP_VERSION = 'v2.1';
+export const APP_VERSION = 'v2.2';
