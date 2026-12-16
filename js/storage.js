@@ -13,7 +13,6 @@ export const DEFAULT_SETTINGS = {
   setRest: 60,
   sound: true,
   vibration: true,
-  autoUpdate: false,
 };
 
 // Валидация и нормализация настроек — чтобы мусор в localStorage не ломал таймер.
@@ -33,7 +32,6 @@ export function normalizeSettings(raw) {
     setRest: clampInt(s.setRest, 0, 3600, DEFAULT_SETTINGS.setRest),
     sound: !!s.sound,
     vibration: !!s.vibration,
-    autoUpdate: !!s.autoUpdate,
   };
 }
 
