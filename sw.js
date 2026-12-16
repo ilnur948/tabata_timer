@@ -39,10 +39,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      // Кэшируем файлы, не падая из-за отдельных ошибок.
       await Promise.allSettled(PRECACHE_URLS.map((u) => cache.add(u)));
-      // Дублируем index.html под корневым ключом './' — чтобы навигация
-      // на '/repo/' тоже попадала в кэш.
       try {
         const res = await cache.match('./index.html');
         if (res) await cache.put('./', res.clone());
@@ -65,17 +62,25 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// --- Навигация: только кэш, сеть — фоново ---
+function fetchWithTimeout(req, ms) {
+  return new Promise((resolve, reject) => {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), ms);
+    fetch(req, { signal: controller.signal })
+      .then((res) => { clearTimeout(t); resolve(res); })
+      .catch((err) => { clearTimeout(t); reject(err); });
+  });
+}
+
 async function handleNavigate(req) {
   const cache = await caches.open(CACHE_NAME);
-  let cached =
+  const cached =
     (await cache.match('./')) ||
     (await cache.match('./index.html')) ||
     (await caches.match(req));
 
   if (!cached) {
     try {
-      // Пробуем сеть только если совсем нет кэша.
       const res = await fetchWithTimeout(req, 4000);
       if (res && res.ok) {
         cache.put('./index.html', res.clone());
@@ -89,7 +94,6 @@ async function handleNavigate(req) {
     });
   }
 
-  // Фоново обновляем index.html, если сеть есть (не блокируя ответ).
   fetchWithTimeout(req, 4000)
     .then((res) => {
       if (res && res.ok) {
@@ -100,16 +104,6 @@ async function handleNavigate(req) {
     .catch(() => {});
 
   return cached;
-}
-
-function fetchWithTimeout(req, ms) {
-  return new Promise((resolve, reject) => {
-    const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), ms);
-    fetch(req, { signal: controller.signal })
-      .then((res) => { clearTimeout(t); resolve(res); })
-      .catch((err) => { clearTimeout(t); reject(err); });
-  });
 }
 
 self.addEventListener('fetch', (event) => {
@@ -124,7 +118,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Статика: cache-first, сеть — фоново.
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
