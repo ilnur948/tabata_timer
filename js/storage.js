@@ -1,5 +1,3 @@
-// Работа с localStorage: настройки, пресеты, состояние.
-
 const SETTINGS_KEY = 'tabata.settings.v1';
 const PRESETS_KEY = 'tabata.presets.v1';
 const ACTIVE_PRESET_KEY = 'tabata.activePreset.v1';
@@ -15,7 +13,6 @@ export const DEFAULT_SETTINGS = {
   vibration: true,
 };
 
-// Валидация и нормализация настроек — чтобы мусор в localStorage не ломал таймер.
 export function normalizeSettings(raw) {
   const s = { ...DEFAULT_SETTINGS, ...(raw || {}) };
   const clampInt = (v, min, max, def) => {
@@ -48,12 +45,8 @@ export function loadSettings() {
 export function saveSettings(settings) {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(normalizeSettings(settings)));
-  } catch {
-    // localStorage может быть недоступен (приватный режим и т.п.) — молча игнорим
-  }
+  } catch { /* ignore */ }
 }
-
-// ---------- Пресеты ----------
 
 function genId() {
   return 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -78,7 +71,6 @@ export function loadPresets() {
   if (stored && stored.length) {
     return stored.map((p) => ({ ...p, settings: normalizeSettings(p.settings) }));
   }
-  // Первый запуск — создаём дефолтный пресет.
   const defaults = [
     {
       id: 'default-tabata',
@@ -94,9 +86,7 @@ export function loadPresets() {
 export function savePresets(presets) {
   try {
     localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
-  } catch {
-    /* ignore */
-  }
+  } catch { /* ignore */ }
 }
 
 export function addPreset(name, settings) {
@@ -142,9 +132,7 @@ export function setActivePresetId(id) {
   try {
     if (id) localStorage.setItem(ACTIVE_PRESET_KEY, id);
     else localStorage.removeItem(ACTIVE_PRESET_KEY);
-  } catch {
-    /* ignore */
-  }
+  } catch { /* ignore */ }
 }
 
 export function getActivePresetId() {
