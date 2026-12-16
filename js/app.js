@@ -1,3 +1,4 @@
+import { APP_VERSION } from './version.js';
 import {
   loadSettings, saveSettings, loadPresets, addPreset, updatePreset,
   deletePreset, getPreset, setActivePresetId, getActivePresetId,
