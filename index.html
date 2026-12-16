@@ -106,10 +106,14 @@
         <input type="checkbox" name="vibration" />
         <span>Вибрация</span>
       </label>
-      <label class="field field-checkbox">
-        <input type="checkbox" name="autoUpdate" />
-        <span>Автообновление кода</span>
+      
+      <label class="field">
+        <span>Версия приложения</span>
+        <span class="version-value" id="app-version">—</span>
       </label>
+
+      <button id="btn-check-update" class="ctrl-btn" type="button">Проверить обновление</button>
+      <div id="update-status" class="update-status hidden"></div>
 
       <div class="form-actions">
         <button id="btn-save-settings" class="ctrl-btn ctrl-primary" type="submit">Сохранить</button>
